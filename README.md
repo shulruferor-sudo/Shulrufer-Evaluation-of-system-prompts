@@ -25,6 +25,9 @@ dataset = evaluator.load_dataset(dataset_location)
 Inspect `evaluator.metadata` for the original schema and split information.
 If the dataset requires a named configuration, add `configuration="your_config"` to that call.
 Loading makes no model requests and runs no grading code.
+The evaluator checks the configuration and compares the loaded split names, row counts and column names with the published information when available.
+If loading or verification fails, the last successful dataset and its metadata stay together.
+A separate call to `load_metadata` clears the previous dataset if the source or metadata changes.
 
 For local files, direct file URLs or model comparisons, see the [Python interface](#python-interface).
 It supports JSON Lines, JSON arrays and CSV files.
@@ -126,10 +129,10 @@ Run IDs, timestamps and timings vary.
 
 ## Python interface
 
-Install the [pinned source](https://github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/tree/55dd45c8e37e341cbc40c0ff2a867eabe9bc24bc) used by the evaluator and the single-problem notebook with Python 3.11 to 3.13.
+Install the [pinned source](https://github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/tree/3fb3e7fd0c31a97774f7ac262189cd07943839d4) used by all three notebooks with Python 3.11 to 3.13.
 
 ```sh
-python -m pip install "standing-instruction-evals[colab,ds1000] @ https://codeload.github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/zip/55dd45c8e37e341cbc40c0ff2a867eabe9bc24bc"
+python -m pip install "standing-instruction-evals[colab,ds1000] @ https://codeload.github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/zip/3fb3e7fd0c31a97774f7ac262189cd07943839d4"
 ```
 
 To load a dataset directly in Python, pass its Hugging Face name to the evaluator.
@@ -183,13 +186,19 @@ The public entry points validate arguments and return values at runtime.
 | `report.pairs()` | A list of `Change` records with task ID, repeat, check, before, after and outcome. |
 | `report.summary()` | A `Summary` containing task, answer, check and model call counts, changes and available usage. |
 | `report.label(check, labels)` | A `Calibration` comparing independent Boolean labels keyed by session ID with the grader's decisions. |
+| `report.to_html()` | The same HTML fragment the notebook displays, with no file writes. |
 | `report.save()` | A `Path` to the directory containing the readable report and the complete JSON record. |
 
 A decision requires supporting evidence and a verdict of `True`, `False` or `None` for held.
 A malformed reviewer answer is held.
+A missing answer or a change in the requested or returned model identity holds the affected comparison.
+A reviewer that shares a requested or returned identity with the performer cannot supply an independent verdict.
+The evaluator rejects duplicate task IDs, duplicate variants for a task and repeat, duplicate field names and CSV rows with missing or extra cells.
 An invalid typed return, a missing required field or a provider transport failure stops the run.
 Use reviewers who have not seen the model verdicts to collect independent labels.
-Missing labels and undefined rates remain separate from passing and failing results.
+Missing labels and held decisions count toward `Calibration.held`.
+They do not count as disagreements or enter the rates.
+A rate with an empty denominator is undefined and appears as `None`.
 
 The [DS-1000 adapter](standing_instruction_evals/ds1000.py) illustrates how to use native tests or compare live model outputs on the pinned Pandas tasks.
 It requires Linux, GNU timeout and libseccomp.
@@ -201,13 +210,21 @@ The other [review templates](standing_instruction_evals/rubrics.json) are availa
 ### Verify a checkout
 
 After installing the dependencies, run the following commands in the repository.
-The first uses scripted responses to test the interface.
-The second replays five original tasks. The third loads the Hugging Face dataset by name and runs problem 776.
+The unit tests and interface examples run without a model or network connection.
+The replay and Hugging Face examples retrieve original data and run the benchmark tests in Linux.
+Problem 776 includes a correct reference, an incorrect matrix, a solution that violates the loop restriction and an interrupted answer.
 
 ```sh
+python -m unittest discover -s tests -v
 python -m doctest -v tests/interface.txt
 python -m doctest -v tests/replay.txt
 python -m doctest -v tests/huggingface.txt
+```
+
+To save the five published results from a terminal, run the same command as the isolated replay notebook.
+
+```sh
+python -m standing_instruction_evals.ds1000 11 0 21 2 272 --output reports
 ```
 
 ### Why these fields
