@@ -1,0 +1,42 @@
+These isolated fixtures test the interface and never measure model performance.
+
+>>> from json import dumps, loads
+>>> from pathlib import Path
+>>> from tempfile import TemporaryDirectory
+>>> from standing_instruction_evals import StandingInstructionEvaluation, Reply, Message, Decision
+>>> directory = TemporaryDirectory()
+>>> file = Path(directory.name) / "tasks.jsonl"
+>>> rows = [{"metadata":{"id": 4}, "text": "First task.\n", "rules": {"first": "A", "second": "B"}}, {"metadata":{"id": 5}, "text": "Second task.", "rules": ["C"]}]
+>>> size = file.write_text("".join(dumps(row) + "\n" for row in rows))
+>>> evaluator = StandingInstructionEvaluation()
+>>> study = evaluator.load(dataset_location=str(file), task_id_field="metadata.id", prompt_field="text", checks_field="rules", expected_output_field=None)
+>>> study.review_count()
+6
+>>> def scripted(model: str, messages: tuple[Message, ...]) -> Reply:
+...     if model == "writer":
+...         return Reply(model=model, text="after" if len(messages) == 2 else "before", tokens=7)
+...     content = loads(messages[-1].content)
+...     return Reply(model=model, text="PASS | accepted" if content["answer"] == "after" else "FAIL | rejected", tokens=3)
+>>> run = study.compare_rubrics(system_instruction="Instruction.\n", chat=scripted, performer="writer", judge="reviewer", repeats=2)
+>>> run.summary().model_calls, run.summary().tokens, run.summary().changes
+(20, 92, {'Improved': 6})
+>>> [a.variant for a in run.answers[:4]]
+['Baseline', 'Instruction', 'Instruction', 'Baseline']
+>>> [m.content for m in run.answers[1].request.messages]
+['Instruction.\n', 'First task.\n']
+>>> run.answers[0].request.messages == run.answers[1].request.messages[1:]
+True
+>>> sorted(loads(run.answers[0].checks["first"].review.messages[1].content))
+['answer', 'criterion', 'expected_output', 'question']
+>>> run.label("first", {run.answers[0].session_id: True}).false_fail
+1
+>>> path = run.save(directory.name)
+>>> loads((path / "run.json").read_text())["summary"] == run.summary().model_dump()
+True
+>>> folder = Path(directory.name)
+>>> csv = folder / "recorded.csv"
+>>> size = csv.write_text("code,input,criterion,answer\n01,Other task,source,A\n")
+>>> other = evaluator.load(dataset_location=str(csv), task_id_field="code", prompt_field="input", checks_field="criterion", expected_output_field=None, file_format="csv")
+>>> other.tasks[0].task_id, other.review_count()
+('01', 2)
+>>> directory.cleanup()

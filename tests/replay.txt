@@ -1,0 +1,12 @@
+Reproduce a fixed set of published answers with the original tests.
+
+>>> from standing_instruction_evals.ds1000 import ANSWERS, DATASET, replay
+>>> run = replay(dataset_location=DATASET, answers_location=ANSWERS, task_ids=(11, 0, 21, 2, 272))
+>>> [(answer.task_id, answer.checks["DS-1000"].passed) for answer in run.answers]
+[(11, False), (0, True), (21, False), (2, True), (272, False)]
+>>> [result["DS-1000"].passed for result in run.controls.values()]
+[True, True, True, True, True]
+>>> run.summary().model_calls, run.summary().held, run.pairs()
+(0, 0, [])
+>>> [(task.task_id, task.expected_output.strip() != answer.output.strip()) for task, answer in zip(run.tasks, run.answers) if answer.checks["DS-1000"].passed]
+[(0, True), (2, True)]

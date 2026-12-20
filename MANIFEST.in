@@ -1,0 +1,2 @@
+include evaluate.ipynb
+recursive-include tests *.txt
