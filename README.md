@@ -13,14 +13,35 @@ The example needs no model account or API key.
 
 1. Open the empty evaluator in Colab and run its single cell.
    Sign in to Google if prompted.
-2. Enter a direct HTTPS file URL or a file path visible to the runtime.
-   Choose JSON Lines, a JSON array or a CSV table.
-3. Enter your dataset's field names and select **Load dataset**.
-   Review the first question, task count and number of requests before continuing.
-4. Enter the exact system instruction, then select **Compare answers**.
-   This step uses a model to answer and a separate model to review each criterion.
-5. Open an answer to inspect its question, result, evidence and model requests.
-   Download `report.html` and `run.json` from the displayed folder in Colab's Files panel before closing the runtime.
+2. Enter a Hugging Face dataset name such as `xlangai/DS-1000` and click **Load dataset**.
+   The notebook retrieves the dataset metadata first, then uses Hugging Face's loader with the original splits intact.
+   **View metadata** reads the schema and split information on its own.
+   If the dataset has several configurations, you can specify a configuration name.
+3. Browse the loaded splits and rows. Expand any field to see the original content.
+   For a written rubric, map the fields below and select **Use this row**.
+   Only the selected row goes into the comparison.
+4. Enter the system instruction and select **Compare answers**.
+   The report includes the question, both answers, grading evidence and model requests.
+   Download `report.html` and `run.json` from the displayed folder before closing the runtime.
+
+For a local path or a direct HTTPS file URL, choose JSON Lines, JSON array or CSV under **Source**.
+Enter the field names and click **Load dataset**.
+File comparisons cover every row in the file. Review the request count before comparing.
+
+### Run one real problem
+
+[Run DS-1000 problem 776 in Colab](https://colab.research.google.com/github/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/blob/main/examples/DS-1000.ipynb) with **Run all** in a fresh Linux runtime.
+The cell shows the metadata, full dataset structure, original question, reference solution and test result.
+It retrieves the [original dataset](https://huggingface.co/datasets/xlangai/DS-1000) at runtime and finds the problem by `metadata.problem_id`.
+The two numerical tests compare the binomial probability matrix to the expected values. A separate source test excludes explicit loops.
+Passing the reference tests verifies the setup. Measuring the effect of an instruction requires the two model answers.
+
+In the empty evaluator, enter `xlangai/DS-1000`, click **Load dataset**, set **Row index** to `776` and click **Test reference**.
+The form fills in the dataset's own field names.
+The selected task must match the verified source before its tests run in a restricted process.
+Loading and testing the reference make zero model calls.
+The reference must pass before you can compare two answers against the original tests.
+Some tasks require additional libraries or runtime capabilities.
 
 ### What each row must provide
 
@@ -32,7 +53,7 @@ A nested field such as `metadata.problem_id` is valid.
 | --- | --- | --- |
 | Task ID field | `task_id_field` | A unique integer or nonempty string that identifies the task across runs. |
 | Question field | `prompt_field` | The original user message, including any context the model needs to answer. Text and spacing are preserved. |
-| Criteria field | `checks_field` | For the form, a written criterion, a list of criteria, or a mapping from names to criteria. Use JSON or JSONL for lists and mappings. A CSV cell represents one criterion. |
+| Criteria field | `checks_field` | For written grading, a criterion, a list of criteria, or a mapping from names to criteria. Use JSON or JSONL for lists and mappings. A CSV cell represents one criterion. |
 | Expected output | `expected_output_field` | The reference answer or expected result when the task uses one. Leave this blank in the form or pass `None` in Python when the criteria stand alone. |
 
 The instruction is a separate input shared across rows.
@@ -40,9 +61,9 @@ The answering model receives the original question and, for one of the two answe
 The reviewer sees the question, answer, one criterion and any supplied reference.
 The reviewer does not receive the variant label or the other answer.
 
-A dataset with executable tests needs its original grading method.
-Use the Python interface below to supply that method.
-The form treats criteria as text and never runs code from the selected file.
+For DS-1000, the form uses `code_context` for grading and `reference_code` for the reference.
+For other datasets with executable tests, use the Python interface below to supply the original grading method.
+Use a disposable runtime without sensitive files when running code.
 
 ### What the comparison means
 
@@ -107,13 +128,24 @@ Run IDs, timestamps and timings vary.
 
 ## Python interface
 
-Install the [pinned source](https://github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/tree/f3c38403a75215f990a1c78e03753412fae16c2f) used by the notebooks with Python 3.11 to 3.13.
+Install the [pinned source](https://github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/tree/55dd45c8e37e341cbc40c0ff2a867eabe9bc24bc) used by the evaluator and the single-problem notebook with Python 3.11 to 3.13.
 
 ```sh
-python -m pip install "standing-instruction-evals[colab,ds1000] @ https://codeload.github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/zip/f3c38403a75215f990a1c78e03753412fae16c2f"
+python -m pip install "standing-instruction-evals[colab,ds1000] @ https://codeload.github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/zip/55dd45c8e37e341cbc40c0ff2a867eabe9bc24bc"
 ```
 
-The required input is a file location.
+After running the empty notebook, the equivalent Python call is
+
+```python
+dataset = evaluator.load_dataset("xlangai/DS-1000")
+```
+
+The returned `DatasetDict` contains all published splits for the configuration.
+Inspect `evaluator.metadata` for the Hugging Face [dataset information](https://datasets-server.huggingface.co/info?dataset=xlangai%2FDS-1000).
+The metadata endpoint must be accessible to the runtime.
+The report stores the original split name, row index and SHA-256 of the selected row serialized as sorted, compact UTF-8 JSON.
+For files, the digest covers the original file bytes.
+
 For a JSONL file called `tasks.jsonl` with columns called `id`, `question`, and `criteria`, use the following mapping.
 The first operation loads the tasks, the second counts the reviews and the final operations call the configured models and save the results.
 
@@ -139,6 +171,8 @@ The public entry points validate arguments and return values at runtime.
 
 | Operation | Result |
 | --- | --- |
+| `evaluator.load_metadata(dataset_location)` | A dictionary containing Hugging Face metadata without loading the rows. |
+| `evaluator.load_dataset(dataset_location, configuration=None)` | A Hugging Face `DatasetDict`. The configuration is optional. No split is passed to the loader. |
 | `StandingInstructionEvaluation.load(...)` | A `Study` holding the source digest, field mapping and selected tasks. The default includes all rows. Supply `task_ids` as a tuple to select a specific order. |
 | `study.compare_rubrics(...)` | A `Report` with an independent review request for every written criterion on each answer. |
 | `study.compare(..., grader=...)` | A `Report` graded by your trusted Python function. The function receives a `Task` and answer text, then returns a nonempty dictionary mapping check names to `Decision` objects. |
@@ -165,11 +199,12 @@ The other [review templates](standing_instruction_evals/rubrics.json) are availa
 
 After installing the dependencies, run the following commands in the repository.
 The first uses scripted responses to test the interface.
-The second downloads the original sources and executes the five tasks.
+The second replays five original tasks. The third loads the Hugging Face dataset by name and runs problem 776.
 
 ```sh
 python -m doctest -v tests/interface.txt
 python -m doctest -v tests/replay.txt
+python -m doctest -v tests/huggingface.txt
 ```
 
 ### Why these fields
