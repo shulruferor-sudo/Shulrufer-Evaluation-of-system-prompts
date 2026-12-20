@@ -4,12 +4,10 @@ from collections.abc import Callable
 from importlib       import import_module
 from os              import environ
 from time            import monotonic
-from typing          import Annotated, Literal, Optional
+from typing          import Optional
 from urllib.parse    import urlsplit
 
-from annotated_types import Predicate
-from pydantic        import TypeAdapter
-from requests        import post
+from requests import post
 
 from .contracts import Message, Reply, Request, Text, checked
 
@@ -21,9 +19,13 @@ Chat = Callable[[str, tuple[Message, ...]], Reply]
 def endpoint(base_url: Text, api_key: Optional[str] = None) -> Chat:
     url = urlsplit(base_url)
 
-    TypeAdapter(Annotated[str, Predicate(lambda scheme: scheme == "https" or (scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}))]).validate_python(url.scheme)
+    local = url.scheme == "http" and url.hostname in {"localhost", "127.0.0.1", "::1"}
+
+    if not url.hostname or (url.scheme != "https" and not local) or url.username is not None or url.query or url.fragment:
+        raise ValueError("Provide an HTTPS API base URL or a local HTTP endpoint without credentials, query or fragment.")
 
     headers = {"Authorization": "Bearer " + api_key} if api_key else {}
+
 
     @checked
     def chat(model: Text, messages: tuple[Message, ...]) -> Reply:
@@ -37,7 +39,8 @@ def endpoint(base_url: Text, api_key: Optional[str] = None) -> Chat:
 
         choice = data["choices"][0]
 
-        TypeAdapter(Literal["stop"]).validate_python(choice["finish_reason"])
+        if choice["finish_reason"] != "stop":
+            raise ValueError("The provider did not return a complete response.")
 
         usage = data.get("usage") or {}
 
@@ -60,12 +63,18 @@ def configured_chat() -> tuple[Chat, Text, Text]:
     if "EVAL_BASE_URL" in environ:
         return endpoint(environ["EVAL_BASE_URL"], environ.get("EVAL_API_KEY")), environ["EVAL_PERFORMER"], environ["EVAL_JUDGE"]
 
-    host = TypeAdapter(Literal["https://mp.kaggle.net"]).validate_python(environ["MODEL_PROXY_HOST"].rstrip("/"))
+    host = environ.get("MODEL_PROXY_HOST", "").rstrip("/")
+
+    if host != "https://mp.kaggle.net" or not environ.get("MODEL_PROXY_API_KEY"):
+        raise RuntimeError("Configure EVAL_BASE_URL, EVAL_PERFORMER and EVAL_JUDGE or use a supported Colab runtime.")
 
     available = sorted(name for name in import_module("google.colab.ai").list_models() if name.startswith("google/gemini-") and not any(kind in name for kind in ("audio", "image", "tts", "live", "robotics", "embedding")))
 
-    performer = next(name for name in reversed(available) if "flash" in name)
+    performer = next((name for name in reversed(available) if "flash" in name), None)
 
-    judge = next(name for name in reversed(available) if name != performer)
+    judge = next((name for name in reversed(available) if name != performer), None)
+
+    if not performer or not judge:
+        raise RuntimeError("This runtime does not provide two suitable text models.")
 
     return endpoint(host + "/models/openapi", environ["MODEL_PROXY_API_KEY"]), performer, judge

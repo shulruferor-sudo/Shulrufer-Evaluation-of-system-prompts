@@ -58,10 +58,13 @@ def execute() -> None:
 
     sys.excepthook = verdict
 
-    tests["test_execution"](solution)
+    try:
+        tests["test_execution"](solution)
 
-    if "test_string" in tests:
-        tests["test_string"](solution)
+        if "test_string" in tests:
+            tests["test_string"](solution)
+    except SystemExit:
+        os._exit(20)
 
     os._exit(9)
 

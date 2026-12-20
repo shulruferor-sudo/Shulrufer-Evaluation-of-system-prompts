@@ -1,2 +1,3 @@
 include evaluate.ipynb
-recursive-include tests *.txt
+recursive-include tests *.txt *.py
+recursive-include examples *.ipynb

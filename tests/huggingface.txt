@@ -20,3 +20,7 @@ True
 True
 >>> grader(task, "result = np.zeros((1, 1))")["DS-1000"].passed
 False
+>>> grader(task, task.expected_output + "\nunused = [item for item in ()]")["DS-1000"].passed
+False
+>>> grader(task, "raise SystemExit(9)")["DS-1000"].passed is None
+True

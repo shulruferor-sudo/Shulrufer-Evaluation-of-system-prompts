@@ -76,12 +76,14 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
 
     controls: dict[str, Decisions] = {}
 
-    @checked
-    def activate(change: dict) -> None:
-        run.disabled = not (study and instruction.value.strip())
 
     @checked
-    def clear(change: dict) -> None:
+    def activate(change: dict[str, object]) -> None:
+        run.disabled = not (study and instruction.value.strip())
+
+
+    @checked
+    def clear(change: dict[str, object]) -> None:
         nonlocal study, grader, controls
 
         study, grader, controls = None, None, {}
@@ -92,8 +94,9 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
 
         output.outputs = ()
 
+
     @checked
-    def reset(change: dict) -> None:
+    def reset(change: dict[str, object]) -> None:
         clear(change)
 
         hub = kind.value == "huggingface"
@@ -113,6 +116,7 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
         for widget in (key, question, checks, expected):
             widget.value = ""
 
+
     @checked
     def describe(expanded: bool) -> None:
         address = "https://huggingface.co/api/datasets/" + quote(location.value) + "/croissant"
@@ -123,16 +127,26 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
 
         details.value = f"<details{state}><summary>Dataset metadata</summary><pre style='max-height:300px;overflow:auto'>{data}</pre></details><a href='{address}' target='_blank' rel='noopener'>Croissant metadata</a>"
 
+
     @checked
     def inspect(button: Button) -> None:
         with output:
             evaluator.load_metadata(location.value)
 
+            if not hasattr(evaluator, "dataset"):
+                reset({})
+
             describe(expanded=True)
 
+
     @checked
-    def show_row(change: dict) -> None:
+    def show_row(change: dict[str, object]) -> None:
         clear(change)
+
+        if row.disabled:
+            record.value = "This split contains no rows."
+
+            return
 
         item = evaluator.dataset[split.value][row.value]
 
@@ -140,13 +154,21 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
 
         record.value = content.replace("<details>", "<details open>", 1)
 
+
     @checked
-    def show_split(change: dict) -> None:
+    def show_split(change: dict[str, object]) -> None:
+        clear(change)
+
+        size = len(evaluator.dataset[split.value])
+
+        row.disabled = prepare.disabled = size == 0
+
+        row.max = max(0, size - 1)
+
         row.value = 0
 
-        row.max = len(evaluator.dataset[split.value]) - 1
-
         show_row({})
+
 
     @checked
     def prepare_row(button: Button) -> None:
@@ -175,6 +197,7 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
 
         activate({})
 
+
     @checked
     def load_source(button: Button) -> None:
         nonlocal study
@@ -185,7 +208,7 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
             if kind.value == "huggingface":
                 selection.layout.display = mapping.layout.display = "none"
 
-                details.value = "Reading metadata and loading the published splits…"
+                details.value = counts.value = record.value = ""
 
                 dataset = evaluator.load_dataset(location.value, configuration=configuration.value or None)
 
@@ -223,6 +246,7 @@ def panel(evaluator: StandingInstructionEvaluation) -> VBox:
                 study = selected
 
         activate({})
+
 
     @checked
     def compare(button: Button) -> None:

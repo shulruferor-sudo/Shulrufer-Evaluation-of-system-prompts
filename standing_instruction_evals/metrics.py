@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from decimal import Decimal
-from typing  import Optional
+from collections import Counter
+from decimal     import Decimal
+from typing      import Optional
 
 from .contracts import Answer, Calibration, Outcome, StrictBool, Text, checked
 
@@ -24,12 +25,26 @@ def transition(before: Optional[StrictBool], after: Optional[StrictBool]) -> Out
 
 @checked
 def calibrate(answers: list[Answer], check: Text, labels: dict[Text, StrictBool]) -> Calibration:
-    relevant = {a.session_id: a.checks[check].passed for a in answers if check in a.checks}
+    decisions = {answer.session_id: answer.checks[check].passed for answer in answers if check in answer.checks}
 
-    pairs = [(expected, relevant[key]) for key, expected in labels.items()]
+    counts = Counter((expected, decisions[session]) for session, expected in labels.items())
 
-    tp, ff, fp, tf = (pairs.count(pair) for pair in [(True, True), (True, False), (False, True), (False, False)])
+    true_pass  = counts[True, True]
 
-    disagreements = [key for key, actual in relevant.items() if key in labels and labels[key] != actual]
+    false_fail = counts[True, False]
 
-    return Calibration(true_pass=tp, false_fail=ff, false_pass=fp, true_fail=tf, held=len(relevant) - tp - ff - fp - tf, failure_recall=tf / (tf + fp) if tf + fp else None, specificity=tp / (tp + ff) if tp + ff else None, flag_precision=tf / (tf + ff) if tf + ff else None, disagreements=disagreements)
+    false_pass = counts[False, True]
+
+    true_fail  = counts[False, False]
+
+    held = len(decisions) - true_pass - false_fail - false_pass - true_fail
+
+    disagreements = [session for session, verdict in decisions.items() if verdict is not None and session in labels and labels[session] != verdict]
+
+    failure_recall = true_fail / (true_fail + false_pass) if true_fail + false_pass else None
+
+    specificity = true_pass / (true_pass + false_fail) if true_pass + false_fail else None
+
+    flag_precision = true_fail / (true_fail + false_fail) if true_fail + false_fail else None
+
+    return Calibration(true_pass=true_pass, false_fail=false_fail, false_pass=false_pass, true_fail=true_fail, held=held, failure_recall=failure_recall, specificity=specificity, flag_precision=flag_precision, disagreements=disagreements)

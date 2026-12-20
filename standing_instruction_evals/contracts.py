@@ -4,13 +4,20 @@ from typing   import Annotated, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StrictBool, StringConstraints, validate_call
 
 
-checked = validate_call(config=ConfigDict(strict=True, arbitrary_types_allowed=True), validate_return=True)
-Text = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
-Identifier = Union[int, Text]
-Numbers = Annotated[int, Field(gt=0)]
-Outcome = Literal["Improved", "Regressed", "Stable pass", "Stable fail", "Held"]
-Variant = Literal["Baseline", "Instruction", "Recorded"]
-Format = Literal["jsonl", "json", "csv"]
+checked       = validate_call(config=ConfigDict(strict=True, arbitrary_types_allowed=True, defer_build=True, allow_inf_nan=False, hide_input_in_errors=True), validate_return=True)
+
+Text          = Annotated[str, StringConstraints(min_length=1, pattern=r"\S")]
+
+Identifier    = Union[int, Text]
+
+Numbers       = Annotated[int, Field(gt=0)]
+
+Outcome       = Literal["Improved", "Regressed", "Stable pass", "Stable fail", "Held"]
+
+Variant       = Literal["Baseline", "Instruction", "Recorded"]
+
+Format        = Literal["jsonl", "json", "csv"]
+
 CriterionText = Union[Text, Annotated[list[Text], Field(min_length=1)], Annotated[dict[Text, Text], Field(min_length=1)]]
 
 
@@ -33,22 +40,21 @@ class Message(Record):
 class Reply(Record):
     model: Text
     text: Text
-    tokens: Optional[int] = None
-    cost: Optional[float] = None
+    tokens: Optional[Annotated[int, Field(ge=0)]] = None
+    cost: Optional[Annotated[float, Field(ge=0)]] = None
 
 
 class Request(Record):
     model: Text
     messages: tuple[Message, ...]
     reply: Reply
-    seconds: float
+    seconds: Annotated[float, Field(ge=0)]
 
 
 class Decision(Record):
     passed: Optional[StrictBool]
     evidence: Text
     review: Optional[Request] = None
-
 
 Decisions = Annotated[dict[Text, Decision], Field(min_length=1)]
 

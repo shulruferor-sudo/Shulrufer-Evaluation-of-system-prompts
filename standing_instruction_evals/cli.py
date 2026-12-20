@@ -41,4 +41,6 @@ def main() -> int:
 
     report.save(args.output)
 
-    return 2 if report.summary().held or report.summary().changes.get("Held") else 0
+    summary = report.summary()
+
+    return 2 if summary.held or summary.changes.get("Held") else 0

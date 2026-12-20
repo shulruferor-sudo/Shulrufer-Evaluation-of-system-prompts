@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "standing-instruction-evals"
-version = "0.3.0"
+version = "0.4.0"
 description = "Compare system prompts using the original tasks and criteria supplied by a dataset."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "Apache-2.0 AND MIT"
 license-files = ["LICENSE", "standing_instruction_evals/NOTICE"]
-dependencies = ["datasets>=4,<6", "requests>=2.32,<3", "pydantic>=2.11,<3", "annotated-types>=0.7,<1"]
+dependencies = ["datasets>=4,<6", "requests>=2.32,<3", "pydantic>=2.11,<3", "huggingface-hub>=0.25,<3"]
 
 [project.optional-dependencies]
 colab = ["ipywidgets>=8,<9", "scipy>=1.13,<2", "pyseccomp==0.1.2; sys_platform == 'linux'"]
@@ -24,9 +24,6 @@ packages = ["standing_instruction_evals"]
 
 [tool.setuptools.package-data]
 standing_instruction_evals = ["rubrics.json", "NOTICE"]
-
-[tool.ruff]
-line-length = 112
 
 [project.urls]
 Repository = "https://github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts"
