@@ -1,0 +1,22 @@
+Read the publisher's metadata and load the dataset with its original splits.
+Select the source record by its ID and run its reference through the original tests on Linux.
+
+>>> from standing_instruction_evals import StandingInstructionEvaluation, Study
+>>> from standing_instruction_evals.hub import selected_task
+>>> from standing_instruction_evals.ds1000 import prepare_selection
+>>> evaluator = StandingInstructionEvaluation()
+>>> dataset = evaluator.load_dataset("xlangai/DS-1000")
+>>> published = evaluator.metadata["dataset_info"]["default"]
+>>> {name: len(table) for name, table in dataset.items()} == {key: value["num_examples"] for key, value in published["splits"].items()}
+True
+>>> sum(map(len, dataset.values()))
+1000
+>>> split_name, row_number = next((name, position) for name, table in dataset.items() for position, item in enumerate(table["metadata"]) if item["problem_id"] == 776)
+>>> source, task = selected_task(dataset_location="xlangai/DS-1000", dataset=dataset, split_name=split_name, row_number=row_number, task_id_field="metadata.problem_id", prompt_field="prompt", checks_field="code_context", expected_output_field="reference_code")
+>>> (source.split, source.row_number, task.task_id)
+('test', 776, 776)
+>>> study, grader, references = prepare_selection(Study(source=source, tasks=(task,)))
+>>> references["776"]["DS-1000"].passed
+True
+>>> grader(task, "result = np.zeros((1, 1))")["DS-1000"].passed
+False

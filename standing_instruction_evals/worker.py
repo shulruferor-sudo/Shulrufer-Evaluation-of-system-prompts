@@ -5,7 +5,8 @@ import resource
 import sys
 import tokenize
 
-from types import TracebackType
+from importlib import import_module
+from types     import TracebackType
 
 import numpy as np
 import pandas as pd
@@ -20,6 +21,9 @@ def verdict(kind: type[BaseException], error: BaseException, trace: TracebackTyp
 
 def execute() -> None:
     context, solution = json.load(sys.stdin)
+
+    if "import scipy" in context or "from scipy" in context:
+        import_module("scipy.stats")
 
     pd.to_datetime(pd.Series(["2015-12-01 00:00:00-06:00"])).dt.tz_localize(None)
 

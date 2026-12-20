@@ -76,7 +76,10 @@ class Source(Record):
     location: Text
     sha256: Text
     fields: dict[str, Optional[Text]]
-    file_format: Format
+    file_format: Union[Format, Literal["huggingface"]]
+    configuration: Optional[Text] = None
+    split: Optional[Text] = None
+    row_number: Optional[Annotated[int, Field(ge=0)]] = None
 
 
 class Calibration(Record):

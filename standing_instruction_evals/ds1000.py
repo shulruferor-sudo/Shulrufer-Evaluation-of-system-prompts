@@ -56,20 +56,39 @@ def native(context: Text, answer: Text) -> tuple[Optional[bool], Text]:
 
 
 @checked
-def load_pandas(*, dataset_location: Text, task_ids: tuple[int, ...]) -> Study:
+def verified_tasks(*, dataset_location: Text, task_ids: tuple[int, ...]) -> Study:
     study = StandingInstructionEvaluation.load(dataset_location=dataset_location, task_id_field="metadata.problem_id", prompt_field="prompt", checks_field="code_context", expected_output_field="reference_code", task_ids=task_ids)
 
     TypeAdapter(Literal[TASK_DIGEST]).validate_python(study.source.sha256)
 
+    return study
+
+
+@checked
+def load_pandas(*, dataset_location: Text, task_ids: tuple[int, ...]) -> Study:
     TypeAdapter(tuple[Annotated[int, Field(ge=0, le=290)], ...]).validate_python(task_ids, strict=True)
+
+    study = verified_tasks(dataset_location=dataset_location, task_ids=task_ids)
 
     return study
 
 
 @checked
 def prepare(*, dataset_location: Text, task_ids: tuple[int, ...]) -> tuple[Study, Grader, dict[str, Decisions]]:
-    study = load_pandas(dataset_location=dataset_location, task_ids=task_ids)
+    return prepare_study(load_pandas(dataset_location=dataset_location, task_ids=task_ids))
 
+
+@checked
+def prepare_selection(study: Study) -> tuple[Study, Grader, dict[str, Decisions]]:
+    original = verified_tasks(dataset_location=DATASET, task_ids=tuple(task.task_id for task in study.tasks))
+
+    TypeAdapter(Literal[True]).validate_python(original.tasks == study.tasks)
+
+    return prepare_study(study)
+
+
+@checked
+def prepare_study(study: Study) -> tuple[Study, Grader, dict[str, Decisions]]:
     controls = {task.task_id: native(task.checks, task.expected_output) for task in study.tasks}
 
     @checked

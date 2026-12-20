@@ -7,6 +7,7 @@ from pydantic import Field, TypeAdapter
 
 from .contracts import Answer, Decision, Decisions, Format, Identifier, Message, Numbers, Record, Source, Task, Text, Variant, checked
 from .dataset   import index_rows, read_rows, read_tasks, value
+from .hub       import HuggingFace
 from .judges    import Grader, criteria, rubric_grader
 from .models    import Chat, request
 from .report    import Report
@@ -76,7 +77,7 @@ class Study(Record):
         return Report(source=self.source, tasks=self.tasks, system_instruction=None, answers=answers, recorded_source=source)
 
 
-class StandingInstructionEvaluation:
+class StandingInstructionEvaluation(HuggingFace):
     @staticmethod
     @checked
     def load(*, dataset_location: Text, task_id_field: Text, prompt_field: Text, checks_field: Text, expected_output_field: Optional[Text], file_format: Format = "jsonl", task_ids: Optional[tuple[Identifier, ...]] = None) -> Study:

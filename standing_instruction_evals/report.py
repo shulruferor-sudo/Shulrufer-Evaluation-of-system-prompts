@@ -19,7 +19,7 @@ from .metrics   import calibrate, total_cost, transition
 
 @checked
 def runtime() -> dict[str, str]:
-    packages = {"pandas", "numpy", "pyseccomp", "pydantic", "requests", "standing-instruction-evals"}
+    packages = {"datasets", "scipy", "pandas", "numpy", "pyseccomp", "pydantic", "requests", "standing-instruction-evals"}
 
     return {"python": python_version(), **{p.name: p.version for p in distributions() if p.name in packages}}
 

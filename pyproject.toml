@@ -4,16 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "standing-instruction-evals"
-version = "0.2.0"
+version = "0.3.0"
 description = "Compare system prompts using the original tasks and criteria supplied by a dataset."
 readme = "README.md"
 requires-python = ">=3.11,<3.14"
 license = "Apache-2.0 AND MIT"
 license-files = ["LICENSE", "standing_instruction_evals/NOTICE"]
-dependencies = ["requests>=2.32,<3", "pydantic>=2.11,<3", "annotated-types>=0.7,<1"]
+dependencies = ["datasets>=4,<6", "requests>=2.32,<3", "pydantic>=2.11,<3", "annotated-types>=0.7,<1"]
 
 [project.optional-dependencies]
-colab = ["ipywidgets>=8,<9"]
+colab = ["ipywidgets>=8,<9", "scipy>=1.13,<2", "pyseccomp==0.1.2; sys_platform == 'linux'"]
 ds1000 = ["numpy==2.2.6", "pandas==2.2.3", "pyseccomp==0.1.2; sys_platform == 'linux'"]
 
 [project.scripts]
