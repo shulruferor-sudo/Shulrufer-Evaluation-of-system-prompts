@@ -11,22 +11,23 @@ The example needs no model account or API key.
 
 ## Use your dataset
 
-1. Open the empty evaluator in Colab and run its single cell.
-   Sign in to Google if prompted.
-2. Enter a Hugging Face dataset name such as `xlangai/DS-1000` and click **Load dataset**.
-   The notebook retrieves the dataset metadata first, then uses Hugging Face's loader with the original splits intact.
-   **View metadata** reads the schema and split information on its own.
-   If the dataset has several configurations, you can specify a configuration name.
-3. Browse the loaded splits and rows. Expand any field to see the original content.
-   For a written rubric, map the fields below and select **Use this row**.
-   Only the selected row goes into the comparison.
-4. Enter the system instruction and select **Compare answers**.
-   The report includes the question, both answers, grading evidence and model requests.
-   Download `report.html` and `run.json` from the displayed folder before closing the runtime.
+1. Run the single cell in Colab.
+2. At the prompt, enter a Hugging Face dataset name such as `xlangai/DS-1000` and press Enter.
+3. Inspect the split names, columns and row counts in the output.
 
-For a local path or a direct HTTPS file URL, choose JSON Lines, JSON array or CSV under **Source**.
-Enter the field names and click **Load dataset**.
-File comparisons cover every row in the file. Review the request count before comparing.
+The notebook starts with no dataset selected.
+It reads the metadata first, then loads all published splits into `dataset` with one call.
+
+```python
+dataset = evaluator.load_dataset(dataset_location)
+```
+
+Inspect `evaluator.metadata` for the original schema and split information.
+If the dataset requires a named configuration, add `configuration="your_config"` to that call.
+Loading makes no model requests and runs no grading code.
+
+For local files, direct file URLs or model comparisons, see the [Python interface](#python-interface).
+It supports JSON Lines, JSON arrays and CSV files.
 
 ### Run one real problem
 
@@ -36,11 +37,8 @@ It retrieves the [original dataset](https://huggingface.co/datasets/xlangai/DS-1
 The two numerical tests compare the binomial probability matrix to the expected values. A separate source test excludes explicit loops.
 Passing the reference tests verifies the setup. Measuring the effect of an instruction requires the two model answers.
 
-In the empty evaluator, enter `xlangai/DS-1000`, click **Load dataset**, set **Row index** to `776` and click **Test reference**.
-The form fills in the dataset's own field names.
-The selected task must match the verified source before its tests run in a restricted process.
-Loading and testing the reference make zero model calls.
-The reference must pass before you can compare two answers against the original tests.
+The example verifies the selected task against the original source before running its tests in a restricted process.
+Use a passing reference before comparing answers against the original tests.
 Some tasks require additional libraries or runtime capabilities.
 
 ### What each row must provide
@@ -49,19 +47,19 @@ One row is one independent user task.
 The names of the columns are yours.
 A nested field such as `metadata.problem_id` is valid.
 
-| Form field | Python argument | What the field contains |
+| Input | Python argument | What the field contains |
 | --- | --- | --- |
 | Task ID field | `task_id_field` | A unique integer or nonempty string that identifies the task across runs. |
 | Question field | `prompt_field` | The original user message, including any context the model needs to answer. Text and spacing are preserved. |
 | Criteria field | `checks_field` | For written grading, a criterion, a list of criteria, or a mapping from names to criteria. Use JSON or JSONL for lists and mappings. A CSV cell represents one criterion. |
-| Expected output | `expected_output_field` | The reference answer or expected result when the task uses one. Leave this blank in the form or pass `None` in Python when the criteria stand alone. |
+| Expected output | `expected_output_field` | The reference answer or expected result when the task uses one. Pass `None` when the criteria stand alone. |
 
 The instruction is a separate input shared across rows.
 The answering model receives the original question and, for one of the two answers, the instruction.
 The reviewer sees the question, answer, one criterion and any supplied reference.
 The reviewer does not receive the variant label or the other answer.
 
-For DS-1000, the form uses `code_context` for grading and `reference_code` for the reference.
+The DS-1000 example uses `code_context` for grading and `reference_code` for the reference.
 For other datasets with executable tests, use the Python interface below to supply the original grading method.
 Use a disposable runtime without sensitive files when running code.
 
@@ -84,7 +82,7 @@ They do not add new tasks.
 
 ### Model access and privacy
 
-The form uses a configured chat endpoint or the model service on supported hosted Colab runtimes.
+`configured_chat()` uses a configured chat endpoint or the model service on supported hosted Colab runtimes.
 The latter needs access to two suitable text models and a compatible proxy.
 Access, quota and model availability vary.
 Use a fresh runtime and review the request count and your provider's charges before running a comparison.
@@ -134,9 +132,14 @@ Install the [pinned source](https://github.com/shulruferor-sudo/Shulrufer-Evalua
 python -m pip install "standing-instruction-evals[colab,ds1000] @ https://codeload.github.com/shulruferor-sudo/Shulrufer-Evaluation-of-system-prompts/zip/55dd45c8e37e341cbc40c0ff2a867eabe9bc24bc"
 ```
 
-After running the empty notebook, the equivalent Python call is
+To load a dataset directly in Python, pass its Hugging Face name to the evaluator.
 
 ```python
+from standing_instruction_evals import StandingInstructionEvaluation
+
+
+evaluator = StandingInstructionEvaluation()
+
 dataset = evaluator.load_dataset("xlangai/DS-1000")
 ```
 
